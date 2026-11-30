@@ -86,3 +86,26 @@ class PurposeCodeTests(SimpleTestCase):
     def test_individual_reference_does_not_match_group_payment(self):
         gmail = _FakeGmail(_alert("GDDS-EVG-12-45"))
         self.assertIsNone(find_paynow_email_for_event_registration(gmail, "EV-12-45"))
+
+
+class SearchDeadlineTests(SimpleTestCase):
+    def test_order_search_stops_at_deadline(self):
+        from unittest.mock import patch
+
+        from apps.util.gmail_client import GmailClientError
+
+        gmail = _FakeGmail(_alert("MER-2ZRPD3"), _alert("MER-2ZRPD3"))
+        # First call sets the deadline; later calls are past it.
+        with patch("apps.util.gmail_client.time.monotonic", side_effect=[0, 100]):
+            with self.assertRaises(GmailClientError):
+                find_paynow_email_for_order(gmail, "2ZRPD3")
+
+    def test_event_search_stops_at_deadline(self):
+        from unittest.mock import patch
+
+        from apps.util.gmail_client import GmailClientError
+
+        gmail = _FakeGmail(_alert("GDDS-EV-12-45"))
+        with patch("apps.util.gmail_client.time.monotonic", side_effect=[0, 100]):
+            with self.assertRaises(GmailClientError):
+                find_paynow_email_for_event_registration(gmail, "EV-12-45")

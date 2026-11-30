@@ -1,5 +1,6 @@
 import base64
 import re
+import time
 from datetime import datetime, timezone, timedelta
 from email.utils import parseaddr
 from typing import Optional
@@ -8,6 +9,9 @@ from django.conf import settings
 
 
 GMAIL_HTTP_TIMEOUT_SECONDS = 10
+# Overall budget for one search (list + message fetches). Each call has its own
+# socket timeout, but they add up; this keeps the total under the worker timeout.
+GMAIL_SEARCH_DEADLINE_SECONDS = 15
 
 # The bank puts the payer's PayNow purpose code in front of our reference:
 # "ref-OTHR-MER-2ABC12" for "Other", "ref-GDDS-MER-2ABC12" for "Goods", and so
@@ -171,7 +175,7 @@ def find_paynow_email_for_order(
     order_number: str,
     subject_query: Optional[str] = None,
     max_age_minutes: int = 60,
-    max_results: int = 10,
+    max_results: int = 5,
 ) -> Optional[dict[str, str | datetime]]:
     """
     Search Gmail for a recent PayNow notification containing the given MER order number.
@@ -192,6 +196,7 @@ def find_paynow_email_for_order(
 
     now = datetime.now(timezone.utc)
     min_dt = now - timedelta(minutes=max_age_minutes)
+    deadline = time.monotonic() + GMAIL_SEARCH_DEADLINE_SECONDS
 
     try:
         msgs = (
@@ -205,6 +210,10 @@ def find_paynow_email_for_order(
         raise GmailClientError(f"Error querying Gmail API: {e}") from e
 
     for item in msgs.get("messages") or []:
+        if time.monotonic() > deadline:
+            raise GmailClientError(
+                f"Gmail search exceeded {GMAIL_SEARCH_DEADLINE_SECONDS}s deadline"
+            )
         try:
             msg = (
                 service.users()
@@ -256,7 +265,7 @@ def find_paynow_email_for_event_registration(
     reference: str,
     subject_query: Optional[str] = None,
     max_age_minutes: int = 60,
-    max_results: int = 10,
+    max_results: int = 5,
 ) -> Optional[dict[str, str | datetime]]:
     """
     Search Gmail for a recent PayNow notification for an event registration.
@@ -283,6 +292,7 @@ def find_paynow_email_for_event_registration(
 
     now = datetime.now(timezone.utc)
     min_dt = now - timedelta(minutes=max_age_minutes)
+    deadline = time.monotonic() + GMAIL_SEARCH_DEADLINE_SECONDS
 
     try:
         msgs = (
@@ -301,6 +311,10 @@ def find_paynow_email_for_event_registration(
     amount_pattern = re.compile(r"S\$\s*([\d,]+(?:\.[\d]{1,2})?)")
 
     for item in msgs.get("messages") or []:
+        if time.monotonic() > deadline:
+            raise GmailClientError(
+                f"Gmail search exceeded {GMAIL_SEARCH_DEADLINE_SECONDS}s deadline"
+            )
         try:
             msg = (
                 service.users()

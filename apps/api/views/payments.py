@@ -1,3 +1,5 @@
+import logging
+import time
 from decimal import Decimal
 from django.conf import settings
 from django.core.mail import send_mail
@@ -15,6 +17,8 @@ from apps.util.gmail_client import (
 from apps.util.payments import confirm_paynow_payment, PaymentConfirmationError
 from apps.util.views import _place_order_from_pending
 
+
+logger = logging.getLogger(__name__)
 
 Order = get_model("order", "Order")
 
@@ -103,6 +107,7 @@ class PayNowGmailCheckView(APIView):
 
         # Search for a recent email for this order
         max_age = int(getattr(settings, "GMAIL_MAX_AGE_MINUTES", 60) or 60)
+        search_started = time.monotonic()
         try:
             found = find_paynow_email_for_order(
                 service,
@@ -110,11 +115,23 @@ class PayNowGmailCheckView(APIView):
                 subject_query=getattr(settings, "GMAIL_POLL_QUERY", None),
                 max_age_minutes=max_age,
             )
-        except GmailClientError:
+        except GmailClientError as exc:
+            logger.warning(
+                "PayNow Gmail search for order %s failed after %d ms: %s",
+                order_number,
+                (time.monotonic() - search_started) * 1000,
+                exc,
+            )
             return Response(
                 {"detail": "PayNow email verification is currently unavailable."},
                 status=status.HTTP_502_BAD_GATEWAY,
             )
+        logger.info(
+            "PayNow Gmail search for order %s took %d ms (found=%s)",
+            order_number,
+            (time.monotonic() - search_started) * 1000,
+            bool(found),
+        )
 
         if not found:
             return Response({"confirmed": False, "found": False})
@@ -161,6 +178,7 @@ class PayNowGmailCheckView(APIView):
             )
 
         # Confirm the order
+        confirm_started = time.monotonic()
         try:
             confirm_paynow_payment(order, amount)
         except PaymentConfirmationError:
@@ -174,6 +192,11 @@ class PayNowGmailCheckView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        logger.info(
+            "PayNow confirm for order %s took %d ms",
+            order.number,
+            (time.monotonic() - confirm_started) * 1000,
+        )
         return Response(
             {
                 "confirmed": True,

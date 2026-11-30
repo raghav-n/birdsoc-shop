@@ -1,7 +1,10 @@
 import datetime
 import logging
+import threading
+import time
 from decimal import Decimal
 from django.conf import settings
+from django.db import connection, transaction
 from oscar.core.loading import get_model, get_class
 
 OrderDispatcher = get_class("order.utils", "OrderDispatcher")
@@ -70,11 +73,29 @@ def confirm_paynow_payment(order: "Order", amount: Decimal) -> None:
         if settings.GLOBAL_PAYNOW_REQUIRED:
             raise PaymentConfirmationError("PayNow payment event is unavailable.")
 
-    try:
-        OrderDispatcher().send_payment_confirmed_email_for_user(order, {"order": order})
-    except Exception as exc:
-        logger.error(
-            "Failed to send payment confirmation email for order %s: %s",
-            order.number,
-            exc,
-        )
+    def _send_confirmation_email():
+        started = time.monotonic()
+        try:
+            OrderDispatcher().send_payment_confirmed_email_for_user(
+                order, {"order": order}
+            )
+            logger.info(
+                "PayNow confirmation email for order %s finished in %.2fs",
+                order.number,
+                time.monotonic() - started,
+            )
+        except Exception as exc:
+            logger.error(
+                "Failed to send payment confirmation email for order %s after %.2fs: %s",
+                order.number,
+                time.monotonic() - started,
+                exc,
+            )
+        finally:
+            connection.close()
+
+    # Send after commit, off the request thread, so a slow mail send can't hit
+    # the gunicorn worker timeout.
+    transaction.on_commit(
+        lambda: threading.Thread(target=_send_confirmation_email, daemon=True).start()
+    )
