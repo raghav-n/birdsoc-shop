@@ -30,6 +30,17 @@ class PriceBreakdownTests(APITestCase):
         self.assertEqual(r.data["totals"]["amount"], "24.00")  # 8*3
         self.assertFalse(r.data.get("requires_payment") is None)
 
+    def test_breakdown_with_html_accept_header(self):
+        e = self._paid_event()
+        r = self.client.post(
+            f"/api/v1/events/{e.id}/price-breakdown",
+            {"participants": [{"quantity": 1}]},
+            format="json",
+            HTTP_ACCEPT="text/html,application/xhtml+xml,*/*;q=0.8",
+        )
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r["Content-Type"], "application/json")
+
     def test_breakdown_with_donation(self):
         e = self._paid_event(price="5.00")
         payload = {

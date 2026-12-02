@@ -482,6 +482,8 @@ REST_FRAMEWORK = {
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.AllowAny",),
+    # JSON only: the browsable API renderer crashes on views without a serializer_class.
+    "DEFAULT_RENDERER_CLASSES": ("rest_framework.renderers.JSONRenderer",),
     "DEFAULT_PAGINATION_CLASS": "apps.api.pagination.DefaultPagination",
     "PAGE_SIZE": 20,
 }
