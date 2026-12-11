@@ -88,6 +88,10 @@ JWT_SECRET = os.environ.get("JWT_SECRET", "")
 # (e.g. the singaporebirds.com blog backend attaching a post URL to an event).
 INTERNAL_API_TOKEN = os.environ.get("INTERNAL_API_TOKEN", "")
 
+# Bearer token for the internal prize API (/api/v1/prizes/...), called by the
+# singaporebirds.com eBird challenge claim page. Empty disables the API (503).
+PRIZE_API_TOKEN = os.environ.get("PRIZE_API_TOKEN", "")
+
 # Gmail API credentials for PayNow polling (optional feature)
 GMAIL_CLIENT_ID = os.environ.get("GMAIL_CLIENT_ID", "")
 GMAIL_CLIENT_SECRET = os.environ.get("GMAIL_CLIENT_SECRET", "")

@@ -56,6 +56,11 @@ from apps.api.views.analytics import AnalyticsDashboardView, SalesPeriodsListVie
 from apps.api.views.donations import DonationCreateView
 from apps.api.views.onsite import OnsiteCalculateView, OnsitePendingView, OnsiteOrderView, OnsiteCashConfirmView
 from apps.api.views.order_lookup import OrderSearchView, OrderCollectView
+from apps.api.views.prizes import (
+    PrizeStockView,
+    PrizeOrderCreateView,
+    PrizeOrderDispatchedView,
+)
 from apps.api.views.console_users import ConsoleUsersViewSet
 from apps.api.views.console_events import (
     ConsoleEventsViewSet,
@@ -121,6 +126,14 @@ urlpatterns = [
     path("onsite/order", OnsiteOrderView.as_view(), name="onsite-order"),
     path("onsite/confirm-cash", OnsiteCashConfirmView.as_view(), name="onsite-confirm-cash"),
     path("donations", DonationCreateView.as_view(), name="donation-create"),
+    # Prize API (server-to-server, bearer PRIZE_API_TOKEN)
+    path("prizes/stock", PrizeStockView.as_view(), name="prizes-stock"),
+    path("prizes/orders", PrizeOrderCreateView.as_view(), name="prizes-orders"),
+    path(
+        "prizes/orders/<str:order_number>/dispatched",
+        PrizeOrderDispatchedView.as_view(),
+        name="prizes-order-dispatched",
+    ),
     path("shipping/methods", ShippingMethodsView.as_view(), name="shipping-methods"),
     path(
         "checkout/payment/paynow-proof",

@@ -8,6 +8,7 @@ from oscar.core.loading import get_model
 
 from apps.api.permissions import IsMerchManagementStaff
 from apps.order.models import SalesPeriod
+from apps.order.prizes import exclude_prize_orders
 
 Order = get_model("order", "Order")
 OrderLine = get_model("order", "Line")
@@ -90,7 +91,8 @@ class AnalyticsDashboardView(APIView):
         total_cost = Decimal("0")
         total_donations = Decimal("0")
 
-        order_qs = Order.objects
+        # Prize orders ($0 lucky-draw prizes) are not sales.
+        order_qs = exclude_prize_orders(Order.objects.all())
         if start_date:
             order_qs = order_qs.filter(date_placed__date__gte=start_date)
         if end_date:
@@ -119,7 +121,9 @@ class AnalyticsDashboardView(APIView):
             "donations": Decimal("0"),
         })
 
-        lines = OrderLine.objects.select_related("order", "product")
+        lines = exclude_prize_orders(
+            OrderLine.objects.select_related("order", "product"), "order"
+        )
         if start_date:
             lines = lines.filter(order__date_placed__date__gte=start_date)
         if end_date:

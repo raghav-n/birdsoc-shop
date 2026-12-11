@@ -49,6 +49,7 @@ from oscar.apps.dashboard.orders.views import (
 
 from apps.checkout.models import PendingCheckout
 from apps.order.models import SalesPeriod
+from apps.order.prizes import exclude_prize_orders
 
 Product = get_model("catalogue", "Product")
 Line = get_model("basket", "Line")
@@ -170,7 +171,9 @@ class OrderStatsView(BaseOrderStatsView):
     template_name = "oscar/dashboard/orders/statistics.html"
 
     def get_stats(self, filters):
-        orders = queryset_orders_for_user(self.request.user).filter(**filters)
+        orders = exclude_prize_orders(
+            queryset_orders_for_user(self.request.user).filter(**filters)
+        )
 
         # Collect number of units sold of each product
         product_sales = (
@@ -262,9 +265,11 @@ class SalesReportView(View):
         start_date = form.cleaned_data["start_date"]
         end_date = form.cleaned_data["end_date"]
 
-        orders = Order.objects.filter(
-            date_placed__range=(start_date, end_date),
-        ).exclude(status="Cancelled")
+        orders = exclude_prize_orders(
+            Order.objects.filter(
+                date_placed__range=(start_date, end_date),
+            ).exclude(status="Cancelled")
+        )
 
         detected = self.detect_periods(orders)
         existing = SalesPeriod.objects.all()
@@ -367,12 +372,12 @@ class SalesReportView(View):
 
         for period in periods:
             orders = list(
-                Order.objects.filter(
-                    date_placed__gte=period.start,
-                    date_placed__lte=period.end,
-                )
-                .exclude(status="Cancelled")
-                .order_by("date_placed")
+                exclude_prize_orders(
+                    Order.objects.filter(
+                        date_placed__gte=period.start,
+                        date_placed__lte=period.end,
+                    ).exclude(status="Cancelled")
+                ).order_by("date_placed")
             )
 
             revenue = Decimal("0.00")
@@ -455,10 +460,12 @@ class SalesReportView(View):
         order_rows = []
 
         for p in periods:
-            p_orders = Order.objects.filter(
-                date_placed__gte=p.start,
-                date_placed__lte=p.end,
-            ).exclude(status="Cancelled")
+            p_orders = exclude_prize_orders(
+                Order.objects.filter(
+                    date_placed__gte=p.start,
+                    date_placed__lte=p.end,
+                ).exclude(status="Cancelled")
+            )
 
             revenue = sum(
                 o.total_incl_tax_with_donation - o.donation_amount
@@ -745,7 +752,9 @@ def _orders_for_bulk_email(sales_periods, statuses):
     q = Q()
     for period in sales_periods:
         q |= Q(date_placed__gte=period.start, date_placed__lte=period.end)
-    qs = Order._default_manager.filter(q).select_related("user")
+    # Prize winners are not shoppers: never send them sales-period emails
+    # (e.g. collection info), and don't move their orders' status.
+    qs = exclude_prize_orders(Order._default_manager.filter(q)).select_related("user")
     if statuses:
         qs = qs.filter(status__in=statuses)
     return qs.order_by("-date_placed")

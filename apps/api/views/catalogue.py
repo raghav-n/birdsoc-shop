@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from oscar.core.loading import get_model
 
 from apps.api.serializers import ProductSerializer, CategorySerializer
+from apps.order.prizes import exclude_prize_orders
 
 
 Product = get_model("catalogue", "Product")
@@ -81,7 +82,8 @@ class ProductViewSet(viewsets.ReadOnlyModelViewSet):
         )
 
         line_totals = (
-            OrderLine.objects.filter(order__date_placed__gte=cutoff)
+            exclude_prize_orders(OrderLine.objects.all(), "order")
+            .filter(order__date_placed__gte=cutoff)
             .values("product_id")
             .annotate(units=Sum("quantity"))
         )

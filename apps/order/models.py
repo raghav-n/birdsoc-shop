@@ -182,4 +182,29 @@ class SalesPeriod(models.Model):
         return render_pdf(self, prepared_by=prepared_by)
 
 
+class PrizeOrder(models.Model):
+    """A $0 order placed through the prize API for a lucky-draw winner.
+
+    ``reference`` is the caller's idempotency key (e.g.
+    ``ebird-challenge:obd-2026:obsr123``); the unique constraint makes a
+    repeated or concurrent claim return the existing order instead of placing
+    a second one. Orders with a PrizeOrder are left out of revenue and sales
+    reporting (see apps/order/prizes.py).
+    """
+
+    reference = models.CharField(max_length=64, unique=True)
+    order = models.OneToOneField(
+        "order.Order", on_delete=models.CASCADE, related_name="prize_claim"
+    )
+    note = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    dispatched_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.reference} -> {self.order_id}"
+
+
 from oscar.apps.order.models import *
