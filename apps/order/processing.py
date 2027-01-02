@@ -23,7 +23,7 @@ class EventHandler(CoreEventHandler):
         elif new_status == settings.COLLECTION_INFO_SENT_STATUS:
             OrderDispatcher = get_class("order.utils", "OrderDispatcher")
             dispatcher = OrderDispatcher()
-            context = {"order": order, "name": order.user.first_name}
+            context = {"order": order, "name": order.user.first_name if order.user else ""}
             dispatcher.send_collection_info_sent_email_for_user(order, context)
 
         elif new_status == settings.COLLECTED_STATUS:

@@ -1,3 +1,4 @@
+from django.conf import settings
 from rest_framework import permissions
 
 # Console access groups. Merch Management is a superset of Merch Sales:
@@ -22,6 +23,15 @@ class IsSuperuser(permissions.BasePermission):
             request.user
             and request.user.is_authenticated
             and request.user.is_superuser
+        )
+
+
+class IsTreasurer(IsSuperuser):
+    """The treasurer, who alone marks a refund as paid out."""
+
+    def has_permission(self, request, view):
+        return super().has_permission(request, view) and (
+            request.user.email.lower() == (settings.TREASURER_EMAIL or "").lower()
         )
 
 

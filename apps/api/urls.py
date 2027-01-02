@@ -61,6 +61,7 @@ from apps.api.views.prizes import (
     PrizeOrderCreateView,
     PrizeOrderDispatchedView,
 )
+from apps.api.views import console_shop
 from apps.api.views.console_activity import ConsoleActivityView
 from apps.api.views.console_users import ConsoleUsersViewSet
 from apps.api.views.console_events import (
@@ -222,6 +223,25 @@ urlpatterns = [
     ),
     # Console: who did what
     path("console/activity", ConsoleActivityView.as_view(), name="console-activity"),
+    # Console: orders, refunds, products and the shop's settings
+    path("console/orders", console_shop.ConsoleOrdersView.as_view(), name="console-orders"),
+    path("console/orders/email", console_shop.ConsoleOrdersEmailView.as_view(), name="console-orders-email"),
+    path("console/orders/<str:number>", console_shop.ConsoleOrderView.as_view(), name="console-order"),
+    path("console/orders/<str:number>/status", console_shop.ConsoleOrderStatusView.as_view(), name="console-order-status"),
+    path("console/orders/<str:number>/notes", console_shop.ConsoleOrderNotesView.as_view(), name="console-order-notes"),
+    path("console/orders/<str:number>/notes/<int:note_id>", console_shop.ConsoleOrderNoteView.as_view(), name="console-order-note"),
+    path("console/orders/<str:number>/confirmation", console_shop.ConsoleOrderConfirmationView.as_view(), name="console-order-confirmation"),
+    path("console/pending-checkouts", console_shop.ConsolePendingCheckoutsView.as_view(), name="console-pending-checkouts"),
+    path("console/pending-checkouts/<int:pending_id>", console_shop.ConsolePendingCheckoutView.as_view(), name="console-pending-checkout"),
+    path("console/payments-waiting", console_shop.ConsolePaymentsWaitingView.as_view(), name="console-payments-waiting"),
+    path("console/refunds", console_shop.ConsoleRefundsView.as_view(), name="console-refunds"),
+    path("console/refunds/<int:refund_id>/decision", console_shop.ConsoleRefundDecisionView.as_view(), name="console-refund-decision"),
+    path("console/refunds/<int:refund_id>/paid", console_shop.ConsoleRefundPaidView.as_view(), name="console-refund-paid"),
+    path("console/products", console_shop.ConsoleProductsView.as_view(), name="console-products"),
+    path("console/products/<int:product_id>", console_shop.ConsoleProductView.as_view(), name="console-product"),
+    path("console/faqs", console_shop.ConsoleFAQsView.as_view(), name="console-faqs"),
+    path("console/faqs/<int:faq_id>", console_shop.ConsoleFAQView.as_view(), name="console-faq"),
+    path("console/shop-settings", console_shop.ConsoleShopSettingsView.as_view(), name="console-shop-settings"),
     # Console: event management
     path(
         "console/event-registrations/<int:reg_id>/verify",

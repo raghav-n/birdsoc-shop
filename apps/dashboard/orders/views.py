@@ -804,6 +804,25 @@ def _send_bulk_emails(subject, message_template, orders, bcc_list, attachments):
         connections.close_all()
 
 
+def start_bulk_emails(subject, message_template, orders, bcc_sales, attachments):
+    """Send the batch off the request thread, with the office in BCC."""
+    bcc_list = []
+    reply_to_email = getattr(settings, "REPLY_TO_EMAIL", None)
+    if reply_to_email:
+        bcc_list.append(reply_to_email)
+    if bcc_sales:
+        bcc_list.append("birdsocsgsales@gmail.com")
+    seen_bcc = set()
+    bcc_list = [x for x in bcc_list if not (x.lower() in seen_bcc or seen_bcc.add(x.lower()))]
+
+    # In this request's context, so that the activity log knows who sent them.
+    threading.Thread(
+        target=contextvars.copy_context().run,
+        args=(_send_bulk_emails, subject, message_template, orders, bcc_list, attachments),
+        daemon=True,
+    ).start()
+
+
 @method_decorator(console_staff_required, name="dispatch")
 class OrderBulkEmailView(View):
     template_name = "oscar/dashboard/orders/order_bulk_email.html"
@@ -830,27 +849,12 @@ class OrderBulkEmailView(View):
         # the background thread doesn't touch the request's DB connection.
         recipient_orders = list(recipients.values())
 
-        bcc_list = []
-        reply_to_email = getattr(settings, "REPLY_TO_EMAIL", None)
-        if reply_to_email:
-            bcc_list.append(reply_to_email)
-        if bcc_sales:
-            bcc_list.append("birdsocsgsales@gmail.com")
-        seen_bcc = set()
-        bcc_list = [x for x in bcc_list if not (x.lower() in seen_bcc or seen_bcc.add(x.lower()))]
-
         total = len(recipient_orders)
         if not total:
             messages.warning(request, "No matching recipients found for the selected filters.")
             return redirect("dashboard:order-list")
 
-        # In this request's context, so that the activity log knows who sent them.
-        thread = threading.Thread(
-            target=contextvars.copy_context().run,
-            args=(_send_bulk_emails, subject, message_template, recipient_orders, bcc_list, attachments),
-            daemon=True,
-        )
-        thread.start()
+        start_bulk_emails(subject, message_template, recipient_orders, bcc_sales, attachments)
 
         messages.info(
             request,

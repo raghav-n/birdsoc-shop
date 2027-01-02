@@ -92,14 +92,14 @@ PUBLIC_PATHS = re.compile(
     r"|event-registrations|event-registration-groups)(?:/|$)"
 )
 # Staff requests that say nothing by going through: some change nothing, and the
-# last four may turn out to have had nothing to do, and are logged when they did.
+# last five may turn out to have had nothing to do, and are logged when they did.
 SILENT = {
     "onsite-calculate", "console-events-preview-lottery-draw", "dashboard:order-bulk-email-count",
     "dashboard:order-summary",
     "dashboard-event:event-batch-email-preview", "dashboard-event:event-batch-email-count",
     "event-dashboard:event-batch-email-preview", "event-dashboard:event-batch-email-count",
     "console-events-send-followup-email", "console-event-group-followup-email",
-    "console-form-invites", "console-registration-toggle",
+    "console-form-invites", "console-registration-toggle", "console-orders-email",
 }
 # What a request did, in words, where its changes alone don't say it.
 ACTIONS = {
@@ -123,6 +123,7 @@ ACTIONS = {
     "dashboard:order-bulk-email": "emailed customers about their orders",
     "dashboard:order-bulk-email-test": "sent a test email",
     "dashboard:order-resend-confirmation": "sent an order's confirmation email again",
+    "console-order-confirmation": "sent an order's confirmation email again",
     "dashboard:user-password-reset": "sent a password reset email",
     **{
         f"{space}:{name}": action

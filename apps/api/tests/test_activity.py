@@ -178,6 +178,16 @@ class ConsoleRequestTests(LogTestCase):
         from django.core.files.uploadedfile import SimpleUploadedFile
 
         gif = SimpleUploadedFile("a.gif", b"GIF89a\x01\x00\x01\x00\x00\x00\x00;", "image/gif")
+        refund = personal(get_model("refund", "RefundRequest"), amount=8, status="pending")
+        approved = personal(get_model("refund", "RefundRequest"), amount=8, status="approved")
+        faq = get_model("faq", "FAQItem").objects.create(question="When?", answer="Soon")
+        mug = create_product("Mug", Decimal("8"), num_in_stock=10)
+        new = order("1002", [(pin, 1)], status="Payment confirmed")
+        gone = order("1003", [(pin, 1)], status="Payment confirmed")
+        note = new.notes.first()
+        get_model("order", "SalesPeriod").objects.create(
+            id=1, name="2027", start=timezone.now() - timedelta(days=9),
+            end=timezone.now() + timedelta(days=9))
         sale = {"products": [{"id": pin.id, "quantity": 1}]}
         return [
             ("console-events-list", "post", f"{console}/events", {"title": "New", "start_date": start}),
@@ -221,13 +231,38 @@ class ConsoleRequestTests(LogTestCase):
             ("onsite-calculate", "post", "/api/v1/onsite/calculate", sale),
             ("onsite-order", "post", "/api/v1/onsite/order", sale),
             ("onsite-pending", "post", "/api/v1/onsite/pending", sale),
+            ("console-products", "post", f"{console}/products",
+             {"product_type_id": pin.product_class_id, "title": "Cap", "price": "9",
+              "left_to_sell": 3}),
+            ("console-product", "patch", f"{console}/products/{pin.id}", {"left_to_sell": 4}),
+            ("console-product", "delete", f"{console}/products/{mug.id}", None),
+            ("console-order-status", "post", f"{console}/orders/{new.number}/status",
+             {"status": "Cancelled"}),
+            ("console-order-notes", "post", f"{console}/orders/{new.number}/notes",
+             {"message": "Secret"}),
+            ("console-order-note", "delete", f"{console}/orders/{new.number}/notes/{note.id}", None),
+            ("console-order-confirmation", "post", f"{console}/orders/{new.number}/confirmation", {}),
+            ("console-order", "delete", f"{console}/orders/{gone.number}", None),
+            ("console-orders-email", "post", f"{console}/orders/email",
+             {"sales_periods": [1], "subject": "Secret", "message": "Secret",
+              "test_email": "secret@example.com"}),
+            ("console-refund-decision", "post", f"{console}/refunds/{refund.id}/decision",
+             {"status": "rejected"}),
+            ("console-refund-paid", "post", f"{console}/refunds/{approved.id}/paid",
+             {"refund_number": "Secret"}),
+            ("console-faqs", "post", f"{console}/faqs", {"question": "Where?", "answer": "Here"}),
+            ("console-faq", "patch", f"{console}/faqs/{faq.id}", {"is_active": False}),
+            ("console-shop-settings", "patch", f"{console}/shop-settings",
+             {"shop_open": False, "banner_text": "Closed"}),
             ("orders-collect", "post", f"/api/v1/orders/{sold.number}/collect", {}),
         ]
 
     CHANGES_NOTHING = {"console-events-preview-lottery-draw", "onsite-calculate"}
-    # Called for real in test_quick_edit_field and test_cash_sale.
-    ELSEWHERE = {"console-event-group-extra-field", "onsite-confirm-cash"}
+    # Called for real in test_quick_edit_field, test_cash_sale and test_console_shop.
+    ELSEWHERE = {"console-event-group-extra-field", "onsite-confirm-cash",
+                 "console-pending-checkout"}
 
+    @override_settings(TREASURER_EMAIL="super@example.com")
     def test_each_one_is_logged(self):
         state = {"closed": False}
         called = set()
