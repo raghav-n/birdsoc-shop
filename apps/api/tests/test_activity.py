@@ -112,6 +112,8 @@ class EveryRouteTests(TestCase):
                 fields, {f.name for f in apps.get_model(label)._meta.concrete_fields})
 
 
+# CI's sender address ends in a line break, which no email accepts.
+@override_settings(DEFAULT_FROM_EMAIL="shop@example.com", OSCAR_FROM_EMAIL="shop@example.com", REPLY_TO_EMAIL=None)
 class LogTestCase(APITestCase):
     def setUp(self):
         self.user = superuser()
