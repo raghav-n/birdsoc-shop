@@ -68,7 +68,8 @@ def callback(request):
 
         auth_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
         rotate_token(request)
-        if user.is_staff and user_info.get("sub"):
+        # The link decides who the Telegram bot may act for, so only an address Auth0 has checked.
+        if user.is_staff and user_info.get("sub") and user_info.get("email_verified") is True:
             Auth0Account.signed_in(user, user_info["sub"])
 
     except User.DoesNotExist:

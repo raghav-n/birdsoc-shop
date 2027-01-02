@@ -4,6 +4,8 @@ from django.conf import settings
 from django.template.loader import render_to_string
 from weasyprint import HTML
 
+from apps.util.outbox import later
+
 
 class RefundRequest(models.Model):
     STATUS_PENDING = "pending"
@@ -85,8 +87,8 @@ class RefundRequest(models.Model):
 
         # Save the PDF file
         pdf_path = refund_dir / f"refund_voucher_{self.id}.pdf"
-        with open(pdf_path, "wb") as pdf_file:
-            pdf_file.write(pdf_document)
+        # Not while the bot is only showing what approving would do.
+        later(lambda: pdf_path.write_bytes(pdf_document))
 
         return pdf_document
 

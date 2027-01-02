@@ -103,12 +103,12 @@ class EventEditorTests(APITestCase):
 
 
 class Auth0SignInTests(TestCase):
-    def sign_in(self, email, sub):
+    def sign_in(self, email, sub, verified=True):
         session = self.client.session
         session["auth0_state"] = "s"
         session.save()
         with patch("shop.views.oauth.auth0.authorize_access_token",
-                   return_value={"userinfo": {"email": email, "sub": sub}}):
+                   return_value={"userinfo": {"email": email, "sub": sub, "email_verified": verified}}):
             return self.client.get("/dashboard/callback/?state=s")
 
     def test_staff_sub_is_kept_and_follows_the_latest_login(self):
@@ -119,5 +119,6 @@ class Auth0SignInTests(TestCase):
         self.sign_in("staff@example.com", "auth0|1")
         self.sign_in("staff@example.com", "google-oauth2|2")
         self.sign_in("buyer@example.com", "auth0|3")
+        self.sign_in("staff@example.com", "auth0|4", verified=False)
         self.assertEqual(list(Auth0Account.objects.values_list("user", "sub")),
                          [(staff.id, "google-oauth2|2")])
