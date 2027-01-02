@@ -12,7 +12,7 @@ from unittest.mock import patch
 from django.apps import apps
 from django.contrib.auth.models import Group
 from django.core.management import call_command
-from django.db import transaction
+from django.db import DatabaseError, connection, transaction
 from django.http import HttpResponse, JsonResponse
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import get_resolver
@@ -428,6 +428,22 @@ class TogetherTests(LogTestCase):
             self.assertEqual(len(self.rows()), 1)
             raise RuntimeError
         self.assertEqual(self.rows(), [])
+
+    def test_a_failed_lookup_does_not_undo_the_work(self):
+        """SQLite carries on after a failed query. Postgres, which the shop runs on,
+        refuses the rest of the transaction unless the query had its own savepoint."""
+        savepoints = []
+
+        def broken(*args):
+            savepoints.append(len(connection.savepoint_ids))
+            raise DatabaseError("no")
+
+        outside = len(connection.savepoint_ids)
+        with patch.object(recorder, "_read", recorder._quietly(broken)), self.assertLogs("apps.activity.recorder"):
+            OrganizedEvent.objects.filter(pk=self.event.pk).update(title="Still saved")
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.title, "Still saved")
+        self.assertTrue(savepoints and all(n > outside for n in savepoints))
 
     def test_a_fault_in_the_log_does_not_stop_the_work(self):
         for broken in ("_object", "_differs"):

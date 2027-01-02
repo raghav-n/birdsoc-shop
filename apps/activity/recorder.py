@@ -153,19 +153,24 @@ class Context:
 
     def is_staff(self, user):
         if user.pk not in self._staff:
-            self._staff[user.pk] = (
-                user.is_staff or user.is_superuser
-                or user.groups.filter(name__in=CONSOLE_GROUPS).exists()
+            self._staff[user.pk] = bool(
+                user.is_staff or user.is_superuser or _in_console_group(user)
             )
         return self._staff[user.pk]
 
 
 def _quietly(f):
-    """A fault in the log is reported, and never stops the work being logged."""
+    """A fault in the log is reported, and never stops the work being logged.
+
+    Inside a transaction it runs in a savepoint: after a failed query Postgres
+    refuses the rest of a transaction, and would undo the work at the end of it."""
 
     @functools.wraps(f)
     def wrapped(*args, **kwargs):
         try:
+            if transaction.get_connection().in_atomic_block:
+                with transaction.atomic():
+                    return f(*args, **kwargs)
             return f(*args, **kwargs)
         except Exception:
             logger.exception("Staff activity was not logged")
@@ -181,6 +186,10 @@ _logged = {}  # model class: its label
 
 
 @_quietly
+def _in_console_group(user):
+    return user.groups.filter(name__in=CONSOLE_GROUPS).exists()
+
+
 def _who():
     """("staff", user), ("guide", None), ("system", None), or None: not logged."""
     context = current.get()
