@@ -10,6 +10,8 @@ from django.contrib.auth import get_user_model
 from django.middleware.csrf import rotate_token
 import secrets
 
+from apps.customer.models import Auth0Account
+
 User = get_user_model()
 
 oauth = OAuth()
@@ -66,6 +68,8 @@ def callback(request):
 
         auth_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
         rotate_token(request)
+        if user.is_staff and user_info.get("sub"):
+            Auth0Account.objects.update_or_create(user=user, defaults={"sub": user_info["sub"]})
 
     except User.DoesNotExist:
         return redirect(reverse("home") + "?noaccess=1")

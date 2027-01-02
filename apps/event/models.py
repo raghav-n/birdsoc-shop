@@ -361,6 +361,32 @@ class OrganizedEvent(models.Model):
         editable=False,
         help_text=_("Token for no-login magic-link access to the participant list (for guides)."),
     )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="+",
+    )
+    last_edited_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="+",
+    )
+    last_edited_at = models.DateTimeField(
+        _("Last edited at"),
+        null=True,
+        blank=True,
+        editable=False,
+        help_text=_(
+            "When a person last edited the event. Unlike updated_at, an automatic "
+            "save does not move it."
+        ),
+    )
 
     class Meta:
         ordering = ["-start_date"]
@@ -394,6 +420,11 @@ class OrganizedEvent(models.Model):
         if not self.slug:
             self.slug = self._generate_unique_slug()
         super().save(*args, **kwargs)
+
+    def mark_edited(self, user):
+        """Note that ``user`` is editing the event. The caller saves."""
+        self.last_edited_by = user
+        self.last_edited_at = timezone.now()
 
     @property
     def is_registration_open(self):

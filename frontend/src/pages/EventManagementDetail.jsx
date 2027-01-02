@@ -49,6 +49,12 @@ const MetaLine = styled.div`
   align-items: center;
 `;
 
+const EditorsLine = styled.p`
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin: 0.4rem 0 0;
+`;
+
 const Actions = styled.div`
   display: flex;
   gap: 0.5rem;
@@ -397,6 +403,18 @@ function fmtDate(d) {
   return new Date(d).toLocaleDateString('en-SG', {
     day: 'numeric', month: 'short', year: 'numeric',
   });
+}
+
+function editorsLine(event) {
+  const day = d => new Date(d).toLocaleDateString('en-GB', {
+    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Singapore',
+  });
+  const created = event.created_by && `created by ${event.created_by} on ${day(event.created_at)}`;
+  // A new event counts its creation as its last edit: nothing more to say about it.
+  const edited = event.last_edited_at && event.last_edited_at > event.created_at
+    && `last edited by ${event.last_edited_by || 'someone no longer on the shop'} on ${day(event.last_edited_at)}`;
+  const line = [created, edited].filter(Boolean).join(', ');
+  return line && line[0].toUpperCase() + line.slice(1);
 }
 
 function paymentStatusBadge(booking) {
@@ -1389,6 +1407,7 @@ export default function EventManagementDetail() {
               <Badge key={t} $v="purple">{t}</Badge>
             ))}
           </MetaLine>
+          {editorsLine(event) && <EditorsLine>{editorsLine(event)}</EditorsLine>}
         </TitleBlock>
         <Actions>
           {event.registration_required && (

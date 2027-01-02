@@ -20,6 +20,7 @@ from oscar.core.loading import get_model
 from rest_framework.test import APITestCase
 
 from apps.api.tests.utils import create_event, create_product, create_user
+from apps.customer.models import Auth0Account
 from apps.event.models import EventAllocation, EventGroup
 from apps.home.models import ShopConfig
 from apps.order.models import PrizeOrder
@@ -37,13 +38,21 @@ Product = get_model("catalogue", "Product")
 
 # Every key the file may have. Adding one here is a decision that it says nothing
 # about a person.
+#
+# The exception is who made and last edited an event, so that the daily to-do digest
+# can go to the right person: the shop's own number for a member of staff, and in
+# "people" the Auth0 sub that singaporebirds.com knows them by. No name or email.
+# Only the shop and deploy users can read the file, and singaporebirds.com writes
+# only the fields it names to the workbench corpus, so these don't get there.
 ALLOWED_KEYS = {
-    "": {"version", "exported_at", "events_page", "all_signups_closed", "events", "event_groups",
+    "": {"version", "exported_at", "events_page", "all_signups_closed", "people", "events", "event_groups",
          "store", "products", "orders", "donations", "refunds"},
     "events": {"id", "slug", "title", "link", "console_link", "visibility", "on_events_page",
                "has_site_card", "starts", "ends", "location", "price", "currency", "price_tiers",
                "capacity", "places_left", "signup", "counts", "attended", "fees_paid",
-               "donations_paid", "group", "tags", "blog_link", "updated", "description"},
+               "donations_paid", "group", "tags", "blog_link", "updated", "created", "created_by",
+               "last_edited", "last_edited_by", "description"},
+    "people": {"id", "auth0_sub"},
     "events.price_tiers": {"name", "rule", "price"},
     "events.signup": {"state", "mode", "switched_on", "opens", "closes", "max_per_signup",
                       "waitlist", "lottery_drawn"},
@@ -161,7 +170,8 @@ class FeedTests(APITestCase):
                           "note": "Secret"}],
             json_schema={"properties": {"Secret": {}}}, post_registration_message="Secret",
             confirmed_email_template="Secret", lottery_won_email_template="Secret",
-            description="<p>Write to secret.guide@example.com or call +65 9123 4567.</p>")
+            description="<p>Write to secret.guide@example.com or call +65 9123 4567.</p>",
+            created_by=create_user("secret.officer@example.com", first_name="Secret"))
         payer = personal(EventRegistrationGroup, event=event, amount_total=28, status="paid",
                          currency="SGD", donation_amount=10)
         sign_up(event, amount=28, group=payer, is_confirmed=True, attended=True)
@@ -204,6 +214,20 @@ class FeedTests(APITestCase):
             _plain('<p>See <a href="https://x.sg/faq">the FAQ</a>.<br>Free&nbsp;entry</p>'
                    "<h2><strong>Bring</strong></h2><ul><li>Water</li><li>Hat &amp; shoes</li></ul>"),
             "See the FAQ (https://x.sg/faq).\nFree entry\n\nBring\n\n- Water\n- Hat & shoes")
+
+    def test_staff_are_a_number_and_an_auth0_sub(self):
+        made, edited = (create_user(f"{n}@example.com") for n in ("made", "edited"))
+        create_user("neither@example.com")
+        Auth0Account.objects.create(user=made, sub="auth0|abc")
+        when = datetime(2026, 12, 28, 2, 0, tzinfo=dt_timezone.utc)
+        event = self.event(created_by=made, last_edited_by=edited, last_edited_at=when)
+        old = self.event()
+        got = self.fed(event)
+        self.assertEqual((got["created_by"], got["last_edited_by"], got["last_edited"]),
+                         (made.id, edited.id, "2026-12-28T10:00:00+08:00"))
+        self.assertEqual(build_feed()["people"], [
+            {"id": made.id, "auth0_sub": "auth0|abc"}, {"id": edited.id, "auth0_sub": None}])
+        self.assertIsNone(self.fed(old)["created_by"])
 
     # Who can see an event
 

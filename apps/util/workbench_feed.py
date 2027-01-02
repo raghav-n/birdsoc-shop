@@ -6,6 +6,8 @@ to a file that singaporebirds.com's workbench job reads.
 
 Never anything about a person: no names, contact details, notes, answers,
 references, tokens or access codes, and no row for a single order or sign-up.
+Staff appear only as a number, with the Auth0 ``sub`` singaporebirds.com knows
+them by, so that it can tell whose event is whose.
 apps/api/tests/test_workbench_feed.py lists every key that may appear.
 """
 
@@ -23,6 +25,7 @@ from django.utils.html import strip_tags
 from oscar.core.loading import get_model
 
 from apps.api.serializers import ProductChildSerializer
+from apps.customer.models import Auth0Account
 from apps.event.utils import get_global_registration_closed
 from apps.home.models import ShopConfig
 from apps.order.prizes import exclude_prize_orders
@@ -211,8 +214,19 @@ def _event(event, now, all_closed):
         "tags": [_scrub(str(t)) for t in event.tags or []],
         "blog_link": event.blog_url or None,
         "updated": _when(event.updated_at),
+        "created": _when(event.created_at),
+        "created_by": event.created_by_id,
+        "last_edited": _when(event.last_edited_at),
+        "last_edited_by": event.last_edited_by_id,
         "description": _plain(event.description),
     }
+
+
+def _people(ids):
+    """The staff a number in the file stands for. ``auth0_sub`` is null for
+    someone who has not signed in through Auth0 since the shop began keeping it."""
+    subs = dict(Auth0Account.objects.filter(user__in=ids).values_list("user_id", "sub"))
+    return [{"id": i, "auth0_sub": subs.get(i)} for i in sorted(ids)]
 
 
 def _event_group(group):
@@ -391,15 +405,18 @@ def build_feed():
     all_closed = get_global_registration_closed()
     # Not ShopConfig.get(), which makes the row when there is none.
     config = ShopConfig.objects.filter(pk=1).first() or ShopConfig()
+    events = [
+        _event(e, now, all_closed)
+        for e in OrganizedEvent.objects.select_related("group").order_by("start_date", "id")
+    ]
+    staff = {e[k] for e in events for k in ("created_by", "last_edited_by")} - {None}
     return {
         "version": VERSION,
         "exported_at": _when(now),
         "events_page": f"{SITE}/events",
         "all_signups_closed": all_closed,
-        "events": [
-            _event(e, now, all_closed)
-            for e in OrganizedEvent.objects.select_related("group").order_by("start_date", "id")
-        ],
+        "people": _people(staff),
+        "events": events,
         "event_groups": [
             _event_group(g) for g in EventGroup.objects.prefetch_related("allocations")
         ],

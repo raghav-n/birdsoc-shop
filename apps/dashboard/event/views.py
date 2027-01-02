@@ -184,6 +184,8 @@ class EventCreateView(DashboardMixin, CreateView):
         return ctx
 
     def form_valid(self, form):
+        form.instance.created_by = self.request.user
+        form.instance.mark_edited(self.request.user)
         response = super().form_valid(form)
         messages.success(
             self.request, f"Event '{self.object.title}' created successfully"
@@ -215,6 +217,7 @@ class EventUpdateView(DashboardMixin, UpdateView):
         return ctx
 
     def form_valid(self, form):
+        form.instance.mark_edited(self.request.user)
         response = super().form_valid(form)
         messages.success(
             self.request, f"Event '{self.object.title}' updated successfully"

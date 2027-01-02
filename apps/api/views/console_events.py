@@ -80,6 +80,10 @@ FollowupEmail = get_model("event", "FollowupEmail")
 FollowupEmailRecipient = get_model("event", "FollowupEmailRecipient")
 
 
+def _person_name(user):
+    return (user.get_full_name() or user.email) if user else None
+
+
 def _serialize_event(event, include_participants=False):
     data = {
         "id": event.id,
@@ -114,6 +118,9 @@ def _serialize_event(event, include_participants=False):
         "image_url": event.image.file.url if event.image else None,
         "created_at": event.created_at,
         "updated_at": event.updated_at,
+        "created_by": _person_name(event.created_by),
+        "last_edited_by": _person_name(event.last_edited_by),
+        "last_edited_at": event.last_edited_at,
         "waitlist_enabled": event.waitlist_enabled,
         "waitlist_count": event.waitlist_count,
         "signup_mode": event.signup_mode,
@@ -238,7 +245,9 @@ class ConsoleEventsViewSet(ViewSet):
 
     def list(self, request):
         """List all events (including inactive/past) for management."""
-        qs = OrganizedEvent.objects.select_related("image", "group").order_by("-start_date")
+        qs = OrganizedEvent.objects.select_related(
+            "image", "group", "created_by", "last_edited_by"
+        ).order_by("-start_date")
         q = request.query_params.get("q", "").strip()
         if q:
             qs = qs.filter(title__icontains=q)
@@ -326,6 +335,9 @@ class ConsoleEventsViewSet(ViewSet):
                 blog_url=blog_url,
                 collect_prior_attendance=bool(data.get("collect_prior_attendance", False)),
                 collect_driving=bool(data.get("collect_driving", False)),
+                created_by=request.user,
+                last_edited_by=request.user,
+                last_edited_at=timezone.now(),
             )
         except Exception:
             logger.exception("Creating event failed")
@@ -412,6 +424,7 @@ class ConsoleEventsViewSet(ViewSet):
             if blog_err:
                 return Response({"detail": blog_err}, status=status.HTTP_400_BAD_REQUEST)
             event.blog_url = blog_url
+        event.mark_edited(request.user)
         try:
             event.save()
         except Exception:
@@ -822,7 +835,8 @@ class ConsoleEventsViewSet(ViewSet):
         except OrganizedEvent.DoesNotExist:
             return Response({"detail": "Not found"}, status=status.HTTP_404_NOT_FOUND)
         event.guide_token = _uuid.uuid4()
-        event.save(update_fields=["guide_token"])
+        event.mark_edited(request.user)
+        event.save(update_fields=["guide_token", "last_edited_by", "last_edited_at"])
         return Response({"guide_token": str(event.guide_token)})
 
 
