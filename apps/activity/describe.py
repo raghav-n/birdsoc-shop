@@ -27,7 +27,7 @@ KINDS = {
 }
 
 
-def _kind(object_type):
+def kind_of(object_type):
     if not object_type or object_type in KINDS:
         return KINDS.get(object_type, "")
     try:
@@ -50,7 +50,7 @@ def _value(value):
 def _line(rows, summary):
     """One line for a row, or for several that say the same of unnamed things."""
     row = rows[0]
-    kind = _kind(row.object_type)
+    kind = kind_of(row.object_type)
     if row.action == "submitted":  # a page with no words of its own in ACTIONS
         text = f"submitted {row.via}"
     elif not row.object_type:
@@ -79,7 +79,8 @@ def _who(row):
         return "The system"
     if row.user is None:
         return "Someone no longer on the shop"
-    return row.user.get_full_name() or row.user.email
+    name = row.user.get_full_name() or row.user.email
+    return f"{name}, through the bot," if row.through == "bot" else name
 
 
 def entries(rows):

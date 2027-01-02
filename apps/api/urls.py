@@ -63,7 +63,7 @@ from apps.api.views.prizes import (
 )
 from apps.api.views import console_shop
 from apps.api.views.console_activity import ConsoleActivityView
-from apps.api.views.console_users import ConsoleUsersViewSet
+from apps.api.views.console_users import ConsoleUserBotLinkView, ConsoleUsersViewSet
 from apps.api.views.console_events import (
     ConsoleEventsViewSet,
     ConsoleVerifyRegistrationView,
@@ -220,6 +220,11 @@ urlpatterns = [
         "event-registration-groups/<int:group_id>/payment/paynow-email-check",
         EventRegistrationGroupPayNowEmailCheckView.as_view(),
         name="event-registration-group-paynow-email-check",
+    ),
+    path(
+        "console/users/<int:user_id>/bot-link",
+        ConsoleUserBotLinkView.as_view(),
+        name="console-user-bot-link",
     ),
     # Console: who did what
     path("console/activity", ConsoleActivityView.as_view(), name="console-activity"),

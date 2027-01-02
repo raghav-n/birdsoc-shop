@@ -183,7 +183,81 @@ const UserRow = ({ user, onSaved }) => {
           </SaveBtn>
         )}
       </Groups>
+      {user.is_staff && <BotLink user={user} onSaved={onSaved} />}
     </UserCard>
+  );
+};
+
+const LinkRow = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  font-size: 0.825rem;
+  color: var(--text-secondary);
+
+  input {
+    flex: 1;
+    min-width: 200px;
+    padding: 0.35rem 0.5rem;
+    border: 1px solid #e5e5e5;
+    border-radius: 6px;
+    font-size: 0.825rem;
+  }
+`;
+
+const PlainBtn = styled.button`
+  padding: 0.3rem 0.65rem;
+  border: 1px solid #e5e5e5;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 0.8rem;
+  cursor: pointer;
+
+  &:disabled { opacity: 0.5; cursor: default; }
+`;
+
+const BotLink = ({ user, onSaved }) => {
+  const [editing, setEditing] = useState(false);
+  const [sub, setSub] = useState(user.bot_link || '');
+  const [saving, setSaving] = useState(false);
+
+  const save = async (value) => {
+    setSaving(true);
+    try {
+      onSaved(await consoleUsersService.linkBot(user.id, value));
+      toast.success(value ? 'The Telegram bot can act for this account' : 'The Telegram bot can no longer act for this account');
+      setEditing(false);
+    } catch (err) {
+      toast.error(err?.response?.data?.detail || 'Failed to save the link');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!editing) {
+    return (
+      <LinkRow>
+        {user.bot_link ? `The Telegram bot can act for this account, for ${user.bot_link}` : 'The Telegram bot cannot act for this account'}
+        <PlainBtn onClick={() => { setSub(user.bot_link || ''); setEditing(true); }}>
+          {user.bot_link ? 'Change' : 'Link'}
+        </PlainBtn>
+      </LinkRow>
+    );
+  }
+  return (
+    <LinkRow>
+      <input
+        aria-label="Auth0 id"
+        value={sub}
+        onChange={(e) => setSub(e.target.value)}
+        placeholder="Their Auth0 id at singaporebirds.com, such as auth0|5f7c…"
+      />
+      <PlainBtn onClick={() => save(sub.trim())} disabled={saving || !sub.trim()}>Save</PlainBtn>
+      {user.bot_link && <PlainBtn onClick={() => save(null)} disabled={saving}>Remove</PlainBtn>}
+      <PlainBtn onClick={() => setEditing(false)} disabled={saving}>Cancel</PlainBtn>
+    </LinkRow>
   );
 };
 

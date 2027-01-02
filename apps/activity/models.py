@@ -43,6 +43,8 @@ class StaffActivity(models.Model):
     changes = models.JSONField(default=dict)  # {field: [old, new]}
     # The page, endpoint or command it was done through.
     via = models.CharField(max_length=150, blank=True)
+    # "bot" when the Telegram bot did it for the person (apps/bot).
+    through = models.CharField(max_length=20, blank=True)
     # The same for everything one request or command did.
     batch = models.UUIDField()
 

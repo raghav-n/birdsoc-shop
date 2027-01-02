@@ -15,7 +15,7 @@ from rest_framework.test import APITestCase
 from apps.api.tests.test_activity import superuser, write_routes
 from apps.api.tests.test_workbench_feed import order, personal
 from apps.api.tests.utils import (
-    auth_client, create_event, create_product, create_shipping_method, create_user,
+    auth_client, create_event, create_product, create_shipping_method, create_user, plain_senders,
 )
 
 Order = get_model("order", "Order")
@@ -27,6 +27,7 @@ ShippingEventType = get_model("order", "ShippingEventType")
 CONSOLE = "/api/v1/console"
 
 
+@plain_senders
 class ConsoleShopTests(APITestCase):
     def setUp(self):
         self.user = superuser()

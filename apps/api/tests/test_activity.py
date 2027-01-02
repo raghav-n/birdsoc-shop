@@ -26,7 +26,7 @@ from apps.activity.middleware import ActivityMiddleware
 from apps.activity.models import StaffActivity
 from apps.api.tests.test_workbench_feed import order, personal
 from apps.api.tests.utils import (
-    auth_client, create_event, create_product, create_shipping_method, create_user,
+    auth_client, create_event, create_product, create_shipping_method, create_user, plain_senders,
 )
 from apps.event.models import EventGroup
 from apps.util.workbench_feed import build_feed
@@ -39,7 +39,7 @@ EventRegistrationGroup = get_model("event", "EventRegistrationGroup")
 Form = get_model("form", "Form")
 
 WRITES = ("post", "put", "patch", "delete")
-STAFF_AREAS = re.compile(r"/(?:dashboard|admin)/|/api/v1/(?:console|onsite|orders)/")
+STAFF_AREAS = re.compile(r"/(?:dashboard|admin)/|/api/v1/(?:console|onsite|orders|bot)/")
 
 
 def write_routes():
@@ -112,8 +112,7 @@ class EveryRouteTests(TestCase):
                 fields, {f.name for f in apps.get_model(label)._meta.concrete_fields})
 
 
-# CI's sender address ends in a line break, which no email accepts.
-@override_settings(DEFAULT_FROM_EMAIL="shop@example.com", OSCAR_FROM_EMAIL="shop@example.com", REPLY_TO_EMAIL=None)
+@plain_senders
 class LogTestCase(APITestCase):
     def setUp(self):
         self.user = superuser()
@@ -258,9 +257,10 @@ class ConsoleRequestTests(LogTestCase):
         ]
 
     CHANGES_NOTHING = {"console-events-preview-lottery-draw", "onsite-calculate"}
-    # Called for real in test_quick_edit_field, test_cash_sale and test_console_shop.
+    # Called for real in test_quick_edit_field, test_cash_sale, test_console_shop and
+    # test_bot.
     ELSEWHERE = {"console-event-group-extra-field", "onsite-confirm-cash",
-                 "console-pending-checkout"}
+                 "console-pending-checkout", "console-user-bot-link"}
 
     @override_settings(TREASURER_EMAIL="super@example.com")
     def test_each_one_is_logged(self):

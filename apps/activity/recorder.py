@@ -16,6 +16,7 @@ import os
 import re
 import sys
 import uuid
+from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import date, datetime
 from decimal import Decimal
@@ -37,7 +38,7 @@ EVENT = "event.organizedevent"
 
 # Not anybody's work at the shop: sessions, baskets, counters, sent mail.
 IGNORED_APPS = {
-    "activity", "admin", "analytics", "basket", "contenttypes", "sessions", "sites",
+    "activity", "admin", "analytics", "basket", "bot", "contenttypes", "sessions", "sites",
     "thumbnail", "wishlists",
 }
 IGNORED_MODELS = {
@@ -91,8 +92,8 @@ PUBLIC_PATHS = re.compile(
     r"|/api/v1/(?:auth|users/me|contact|donations|checkout|forms|baskets|refunds|events"
     r"|event-registrations|event-registration-groups)(?:/|$)"
 )
-# Staff requests that say nothing by going through: some change nothing, and the
-# last five may turn out to have had nothing to do, and are logged when they did.
+# Staff requests that say nothing by going through: some change nothing, and others
+# may turn out to have had nothing to do, and are logged when they did.
 SILENT = {
     "onsite-calculate", "console-events-preview-lottery-draw", "dashboard:order-bulk-email-count",
     "dashboard:order-summary",
@@ -100,6 +101,7 @@ SILENT = {
     "event-dashboard:event-batch-email-preview", "event-dashboard:event-batch-email-count",
     "console-events-send-followup-email", "console-event-group-followup-email",
     "console-form-invites", "console-registration-toggle", "console-orders-email",
+    "console-user-bot-link",
 }
 # What a request did, in words, where its changes alone don't say it.
 ACTIONS = {
@@ -140,8 +142,12 @@ ACTIONS = {
 class Context:
     """One request: who is behind it, and what it has done so far."""
 
-    def __init__(self, request):
+    def __init__(self, request, through=""):
         self.request = request
+        self.through = through
+        # Where apps/bot wants to know what changes: (model, before, after), each
+        # {id: {field: value}}.
+        self.capture = None
         self.batch = uuid.uuid4()
         self.made = set()  # (object type, id) created in this request
         self.seen = False  # a logged model was written to, changed or not
@@ -158,6 +164,18 @@ class Context:
                 user.is_staff or user.is_superuser or _in_console_group(user)
             )
         return self._staff[user.pk]
+
+
+@contextmanager
+def acting(request, through):
+    """A request made on behalf of someone from inside another one."""
+    context = Context(request, through)
+    context.capture = []
+    token = current.set(context)
+    try:
+        yield context
+    finally:
+        current.reset(token)
 
 
 def _quietly(f):
@@ -221,6 +239,7 @@ def _write(who, rows, using=None):
         "by": by,
         "user": user,
         "via": (context.via if context else _command or "")[:150],
+        "through": context.through if context else "",
         "batch": context.batch if context else _command_batch if _command else uuid.uuid4(),
     }
     # A savepoint, so that a failure here leaves the change itself standing.
@@ -240,6 +259,9 @@ def record(action, obj=None, changes=None):
     who = _who()
     if who is None:
         return
+    if context and context.capture is not None and changes:
+        context.capture.append((None, {action: {k: v[0] for k, v in changes.items()}},
+                                {action: {k: v[1] for k, v in changes.items()}}))
     row = {"action": action, "fields": list(changes or {}), "changes": changes or {}}
     if obj is not None:
         model = obj._meta.concrete_model
@@ -302,6 +324,8 @@ def _log(who, model, before, after, using):
     made = context.made if context else set()
     if context:
         context.seen = True
+        if context.capture is not None:
+            context.capture.append((model, before, after))
     if label in DETAIL_MODELS:
         return
     rows = []
@@ -346,19 +370,29 @@ def _on_m2m(sender, instance, action, reverse, model, pk_set, using, **kwargs):
     if who is None:
         return
     leaving = {"pre_remove": {"pk__in": pk_set}, "pre_clear": {}}.get(action)
-    _log_m2m(who, owner, instance, sender, reverse, model, leaving, using)
+    _log_m2m(who, owner, instance, sender, reverse, model, leaving, using, added=pk_set or set())
 
 
 @_quietly
-def _log_m2m(who, owner, instance, through, reverse, other, leaving, using):
+def _log_m2m(who, owner, instance, through, reverse, other, leaving, using, added):
     context = current.get()
-    if context:
-        context.seen = True
-        if (owner._meta.label_lower, instance.pk) in context.made:
-            return
     side = other if reverse else owner
     field = next(f for f in side._meta.many_to_many if f.remote_field.through is through)
     name = field.remote_field.get_accessor_name() if reverse else field.name
+    if context:
+        context.seen = True
+        if context.capture is not None and name:
+            now = set(getattr(instance, name).values_list("pk", flat=True))
+            # Called before anything is taken out, and after anything is put in.
+            if leaving is None:
+                before, after = now - added, now
+            else:
+                before, after = now, now - set(
+                    getattr(instance, name).filter(**leaving).values_list("pk", flat=True))
+            context.capture.append((owner, {instance.pk: {name: sorted(before)}},
+                                    {instance.pk: {name: sorted(after)}}))
+        if (owner._meta.label_lower, instance.pk) in context.made:
+            return
     if leaving is not None and not (name and getattr(instance, name).filter(**leaving).exists()):
         return
     row = _read(owner, [instance.pk], using)[instance.pk]

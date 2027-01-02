@@ -69,7 +69,7 @@ def callback(request):
         auth_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
         rotate_token(request)
         if user.is_staff and user_info.get("sub"):
-            Auth0Account.objects.update_or_create(user=user, defaults={"sub": user_info["sub"]})
+            Auth0Account.signed_in(user, user_info["sub"])
 
     except User.DoesNotExist:
         return redirect(reverse("home") + "?noaccess=1")

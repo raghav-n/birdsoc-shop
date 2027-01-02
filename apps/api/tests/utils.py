@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 from django.contrib.auth import get_user_model
+from django.test import override_settings
 from django.utils.text import slugify
 from django.utils.crypto import get_random_string
 from rest_framework.test import APIClient
@@ -15,6 +16,13 @@ Partner = get_model("partner", "Partner")
 StockRecord = get_model("partner", "StockRecord")
 DynamicShippingMethod = get_model("shipping", "DynamicShippingMethod")
 OrganizedEvent = get_model("event", "OrganizedEvent")
+
+
+# For tests that send email: CI's sender address ends in a line break, which no
+# email accepts.
+plain_senders = override_settings(
+    DEFAULT_FROM_EMAIL="shop@example.com", OSCAR_FROM_EMAIL="shop@example.com", REPLY_TO_EMAIL=None
+)
 
 
 def create_user(email="user@example.com", password="Passw0rd!", **kwargs):
