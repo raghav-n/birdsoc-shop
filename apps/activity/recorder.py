@@ -101,7 +101,7 @@ SILENT = {
     "event-dashboard:event-batch-email-preview", "event-dashboard:event-batch-email-count",
     "console-events-send-followup-email", "console-event-group-followup-email",
     "console-form-invites", "console-registration-toggle", "console-orders-email",
-    "console-user-bot-link",
+    "console-user-bot-link", "bot-lookup", "bot-preview", "bot-run", "bot-undo",
 }
 # What a request did, in words, where its changes alone don't say it.
 ACTIONS = {
@@ -115,6 +115,7 @@ ACTIONS = {
     "console-event-group-guide-token": "made a new guide link",
     "console-event-group-participants": "added a sign-up",
     "console-event-group-checkpoint": "marked attendance",
+    "bot-undo": "undid a change made through the bot",
     "console-verify-registration": "verified a payment",
     "console-verify-group": "verified a payment",
     "console-form-invites": "sent form invites",

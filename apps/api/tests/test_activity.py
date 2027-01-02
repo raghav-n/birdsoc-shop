@@ -260,7 +260,8 @@ class ConsoleRequestTests(LogTestCase):
     # Called for real in test_quick_edit_field, test_cash_sale, test_console_shop and
     # test_bot.
     ELSEWHERE = {"console-event-group-extra-field", "onsite-confirm-cash",
-                 "console-pending-checkout", "console-user-bot-link"}
+                 "console-pending-checkout", "console-user-bot-link",
+                 "bot-lookup", "bot-preview", "bot-run", "bot-undo"}
 
     @override_settings(TREASURER_EMAIL="super@example.com")
     def test_each_one_is_logged(self):

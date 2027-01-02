@@ -11,6 +11,7 @@ from django.utils.timezone import localtime
 import logging
 
 from apps.activity.recorder import record
+from apps.util.outbox import later
 
 logger = logging.getLogger(__name__)
 
@@ -45,10 +46,14 @@ def set_global_registration_closed(closed: bool) -> None:
     """Persist the registration closed flag to a simple text file as "0"/"1"."""
     was = get_global_registration_closed()
     path = _get_state_file_path()
-    # Ensure directory exists; PROJECT_DIR should already exist, but be safe for tests
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w") as f:
-        f.write("1" if closed else "0")
+
+    def write():
+        # Ensure directory exists; PROJECT_DIR should already exist, but be safe for tests
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            f.write("1" if closed else "0")
+
+    later(write)
     if was != bool(closed):
         record(
             "closed sign-ups for all events" if closed else "reopened sign-ups for all events",

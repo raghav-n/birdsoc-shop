@@ -62,6 +62,7 @@ from apps.api.views.prizes import (
     PrizeOrderDispatchedView,
 )
 from apps.api.views import console_shop
+from apps.bot import views as bot
 from apps.api.views.console_activity import ConsoleActivityView
 from apps.api.views.console_users import ConsoleUserBotLinkView, ConsoleUsersViewSet
 from apps.api.views.console_events import (
@@ -331,6 +332,12 @@ urlpatterns = [
         ConsoleFormInvitesView.as_view(),
         name="console-form-invites",
     ),
+    # The Telegram bot, for a member of staff (signed requests, see BOT_API.md)
+    path("bot/actions", bot.CatalogueView.as_view(), name="bot-catalogue"),
+    path("bot/lookups/<str:name>", bot.LookupView.as_view(), name="bot-lookup"),
+    path("bot/actions/<str:name>/preview", bot.PreviewView.as_view(), name="bot-preview"),
+    path("bot/actions/<str:name>/run", bot.RunView.as_view(), name="bot-run"),
+    path("bot/undo", bot.UndoView.as_view(), name="bot-undo"),
     # Guide access (no auth — token-gated)
     path(
         "guide/group/<uuid:token>",

@@ -92,6 +92,10 @@ INTERNAL_API_TOKEN = os.environ.get("INTERNAL_API_TOKEN", "")
 # singaporebirds.com eBird challenge claim page. Empty disables the API (503).
 PRIZE_API_TOKEN = os.environ.get("PRIZE_API_TOKEN", "")
 
+# Signs the requests singaporebirds.com's Telegram bot makes for a member of staff
+# (/api/v1/bot/..., see BOT_API.md). Under 32 characters, or empty: off (503).
+BOT_API_SECRET = os.environ.get("BOT_API_SECRET", "")
+
 # Gmail API credentials for PayNow polling (optional feature)
 GMAIL_CLIENT_ID = os.environ.get("GMAIL_CLIENT_ID", "")
 GMAIL_CLIENT_SECRET = os.environ.get("GMAIL_CLIENT_SECRET", "")
@@ -182,6 +186,7 @@ INSTALLED_APPS = [
     "apps.offer.apps.OfferConfig",
     "apps.util.apps.UtilConfig",  # added
     "apps.activity.apps.ActivityConfig",
+    "apps.bot.apps.BotConfig",
     "apps.api.apps.ApiConfig",
     "apps.home.apps.MyShop",
     "apps.communication.apps.CommunicationConfig",
@@ -486,6 +491,7 @@ SIMPLE_JWT = {
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "apps.bot.signing.ActingFor",
     ),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.AllowAny",),
     # JSON only: the browsable API renderer crashes on views without a serializer_class.
