@@ -214,9 +214,14 @@ const ConsoleHeader = () => {
             </>
           )}
           {user?.is_superuser && (
-            <NavLink to="/console/users" $active={isActive('/console/users')}>
-              Users
-            </NavLink>
+            <>
+              <NavLink to="/console/users" $active={isActive('/console/users')}>
+                Users
+              </NavLink>
+              <NavLink to="/console/activity" $active={isActive('/console/activity')}>
+                Activity
+              </NavLink>
+            </>
           )}
         </Nav>
 

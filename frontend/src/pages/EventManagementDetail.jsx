@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import styled from 'styled-components';
 import toast from 'react-hot-toast';
 import { consoleEventService } from '../services/consoleEvents';
+import { consoleActivityService } from '../services/consoleActivity';
+import ActivityList from '../components/ActivityList';
 import { Copy, RefreshCw, Mail } from 'lucide-react';
 import HelpModal from '../components/HelpModal';
 import RichTextEditor from '../components/RichTextEditor';
@@ -47,6 +49,12 @@ const MetaLine = styled.div`
   flex-wrap: wrap;
   gap: 0.4rem 1rem;
   align-items: center;
+`;
+
+const ActivityTitle = styled.h2`
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 2rem 0 0.5rem;
 `;
 
 const EditorsLine = styled.p`
@@ -938,6 +946,34 @@ function FollowupEmailModal({ eventId, eventTitle, confirmedCount, onClose }) {
   );
 }
 
+// ─── Recent activity ──────────────────────────────────────────────────────────
+
+function EventActivity({ eventId, loads }) {
+  const [entries, setEntries] = useState(null);
+  const [showAll, setShowAll] = useState(false);
+
+  useEffect(() => {
+    let current = true;
+    consoleActivityService.forEvent(eventId)
+      .then(data => current && setEntries(data))
+      .catch(() => current && toast.error('Failed to load recent activity'));
+    return () => { current = false; };
+  }, [eventId, loads]);
+
+  if (!entries?.length) return null;
+  return (
+    <section>
+      <ActivityTitle>Recent activity</ActivityTitle>
+      <ActivityList entries={showAll ? entries : entries.slice(0, 10)} />
+      {!showAll && entries.length > 10 && (
+        <SecondaryBtn onClick={() => setShowAll(true)} style={{ marginTop: '0.5rem' }}>
+          Show {entries.length - 10} more
+        </SecondaryBtn>
+      )}
+    </section>
+  );
+}
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function EventManagementDetail() {
@@ -945,6 +981,7 @@ export default function EventManagementDetail() {
   const navigate = useNavigate();
   const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loads, setLoads] = useState(0);
   const [verifying, setVerifying] = useState(null);
   const [togglingAttendance, setTogglingAttendance] = useState(null);
   const [removing, setRemoving] = useState(null);
@@ -966,6 +1003,7 @@ export default function EventManagementDetail() {
     try {
       const data = await consoleEventService.getEvent(id);
       setEvent(data);
+      setLoads(n => n + 1);
     } catch {
       toast.error('Failed to load event');
     } finally {
@@ -1779,6 +1817,8 @@ export default function EventManagementDetail() {
           </div>
         </TableCard>
       )}
+
+      <EventActivity eventId={id} loads={loads} />
 
       {selectedBooking && (
         <BookingModal

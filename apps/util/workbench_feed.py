@@ -7,7 +7,7 @@ to a file that singaporebirds.com's workbench job reads.
 Never anything about a person: no names, contact details, notes, answers,
 references, tokens or access codes, and no row for a single order or sign-up.
 Staff appear only as a number, with the Auth0 ``sub`` singaporebirds.com knows
-them by, so that it can tell whose event is whose.
+them by, so that it can tell whose event is whose and who did what.
 apps/api/tests/test_workbench_feed.py lists every key that may appear.
 """
 
@@ -24,6 +24,8 @@ from django.utils import timezone
 from django.utils.html import strip_tags
 from oscar.core.loading import get_model
 
+from apps.activity.models import StaffActivity
+from apps.activity.recorder import LABELS
 from apps.api.serializers import ProductChildSerializer
 from apps.customer.models import Auth0Account
 from apps.event.utils import get_global_registration_closed
@@ -31,6 +33,7 @@ from apps.home.models import ShopConfig
 from apps.order.prizes import exclude_prize_orders
 from apps.payment.models import Donation
 from apps.refund.models import RefundRequest
+from apps.util.scrub import scrub as _scrub
 
 OrganizedEvent = get_model("event", "OrganizedEvent")
 EventGroup = get_model("event", "EventGroup")
@@ -44,22 +47,13 @@ VERSION = 1
 SITE = settings.OSCAR_STATIC_BASE_URL.rstrip("/")
 # How far back the events page goes (EventsViewSet.list).
 PAST_EVENTS = timedelta(days=183)
+RECENT_ACTIVITY = timedelta(days=90)
 
 
 # --- Text --------------------------------------------------------------------
 
 _LINK = re.compile(r'<a\b[^>]*\bhref="([^"]*)"[^>]*>(.*?)</a>', re.I | re.S)
 _BREAK = re.compile(r"<(?:br|hr)\b[^>]*>|</(?:p|div|h[1-6]|ul|ol|tr)>", re.I)
-_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-_PHONE = re.compile(
-    r"(?<![\w/=.-])(?:\+\d[\d\s-]{7,15}\d|(?:65[\s-]?)?[3689]\d{3}[\s-]?\d{4})(?![\w-])"
-)
-
-
-def _scrub(text):
-    """Take out an email address or phone number an organiser typed into a text."""
-    text = _EMAIL.sub("[email removed]", text or "")
-    return _PHONE.sub("[phone number removed]", text).strip()
 
 
 def _plain(html):
@@ -400,6 +394,37 @@ def _refunds():
     }
 
 
+# --- Activity ----------------------------------------------------------------
+
+
+def _activity(now):
+    """What was changed in the shop lately, oldest first. Things that go by a name
+    of their own are listed one by one. Orders, sign-ups, accounts and the like
+    are only counted, for each request: no id, as no row here is about one of them."""
+    out = {}
+    for r in StaffActivity.objects.filter(at__gte=now - RECENT_ACTIVITY).order_by("id"):
+        named = r.object_type in LABELS
+        thing = (r.object_id, r.label) if named else (None, None)
+        key = (r.batch, r.action, r.object_type, r.event_id, tuple(r.fields), thing)
+        if key in out:
+            out[key]["count"] += 1
+            continue
+        out[key] = {
+            "at": _when(r.at),
+            "by": r.by,
+            "person": r.user_id,
+            "action": r.action,
+            "type": r.object_type or None,
+            "id": thing[0],
+            "name": _scrub(thing[1]) if named else None,
+            "count": 1,
+            "event": r.event_id,
+            "fields": r.fields,
+            "via": r.via,
+        }
+    return list(out.values())
+
+
 def build_feed():
     now = timezone.now()
     all_closed = get_global_registration_closed()
@@ -409,13 +434,15 @@ def build_feed():
         _event(e, now, all_closed)
         for e in OrganizedEvent.objects.select_related("group").order_by("start_date", "id")
     ]
-    staff = {e[k] for e in events for k in ("created_by", "last_edited_by")} - {None}
+    activity = _activity(now)
+    staff = {e[k] for e in events for k in ("created_by", "last_edited_by")}
+    staff |= {a["person"] for a in activity}
     return {
         "version": VERSION,
         "exported_at": _when(now),
         "events_page": f"{SITE}/events",
         "all_signups_closed": all_closed,
-        "people": _people(staff),
+        "people": _people(staff - {None}),
         "events": events,
         "event_groups": [
             _event_group(g) for g in EventGroup.objects.prefetch_related("allocations")
@@ -429,4 +456,5 @@ def build_feed():
         "orders": _orders(),
         "donations": _donations(),
         "refunds": _refunds(),
+        "activity": activity,
     }

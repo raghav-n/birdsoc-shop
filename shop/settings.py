@@ -181,6 +181,7 @@ INSTALLED_APPS = [
     "apps.payment.apps.PaymentConfig",
     "apps.offer.apps.OfferConfig",
     "apps.util.apps.UtilConfig",  # added
+    "apps.activity.apps.ActivityConfig",
     "apps.api.apps.ApiConfig",
     "apps.home.apps.MyShop",
     "apps.communication.apps.CommunicationConfig",
@@ -269,6 +270,7 @@ MIDDLEWARE = [
     "oscar.apps.basket.middleware.BasketMiddleware",
     "django.contrib.flatpages.middleware.FlatpageFallbackMiddleware",
     "apps.util.middleware.NoAdminMiddleware",
+    "apps.activity.middleware.ActivityMiddleware",
 ]
 
 if not SHOP_OPEN:

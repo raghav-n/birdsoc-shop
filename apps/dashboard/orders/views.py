@@ -1,3 +1,4 @@
+import contextvars
 import json
 import logging
 import threading
@@ -843,9 +844,10 @@ class OrderBulkEmailView(View):
             messages.warning(request, "No matching recipients found for the selected filters.")
             return redirect("dashboard:order-list")
 
+        # In this request's context, so that the activity log knows who sent them.
         thread = threading.Thread(
-            target=_send_bulk_emails,
-            args=(subject, message_template, recipient_orders, bcc_list, attachments),
+            target=contextvars.copy_context().run,
+            args=(_send_bulk_emails, subject, message_template, recipient_orders, bcc_list, attachments),
             daemon=True,
         )
         thread.start()

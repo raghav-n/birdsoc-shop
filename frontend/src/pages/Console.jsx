@@ -108,6 +108,7 @@ const Console = () => {
         <h3>Admin</h3>
         <ul>
           <li><strong>User Management</strong> — assign staff to console groups (superusers only).</li>
+          <li><strong>Staff activity</strong> — see who changed what, and when (superusers only).</li>
         </ul>
       </HelpModal>
 
@@ -164,6 +165,10 @@ const Console = () => {
             <Card to="/console/users">
               <CardTitle>User management</CardTitle>
               <CardDescription>Assign staff to console groups</CardDescription>
+            </Card>
+            <Card to="/console/activity">
+              <CardTitle>Staff activity</CardTitle>
+              <CardDescription>See who changed what in the shop</CardDescription>
             </Card>
           </CardGrid>
         </Section>

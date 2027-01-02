@@ -20,7 +20,9 @@ from rest_framework import permissions, status
 from rest_framework.parsers import MultiPartParser, FormParser
 from oscar.core.loading import get_model
 
+from apps.activity.recorder import record
 from apps.api.permissions import IsEventsStaff
+from apps.api.views.console_activity import event_activity
 from apps.api.views.events import DYNAMIC_QUESTIONS, _inject_dynamic_questions
 from apps.event.utils import get_global_registration_closed, set_global_registration_closed
 
@@ -436,6 +438,15 @@ class ConsoleEventsViewSet(ViewSet):
         event.refresh_from_db()
         return Response(_serialize_event(event))
 
+    @action(detail=True, methods=["get"])
+    def activity(self, request, pk=None):
+        """What was done to the event, newest first."""
+        try:
+            event = OrganizedEvent.objects.get(pk=pk)
+        except OrganizedEvent.DoesNotExist:
+            return Response({"detail": "Not found"}, status=status.HTTP_404_NOT_FOUND)
+        return Response(event_activity(event))
+
     def destroy(self, request, pk=None):
         """Delete an event."""
         try:
@@ -816,6 +827,7 @@ class ConsoleEventsViewSet(ViewSet):
                     {"detail": "Failed to send test email. Check the server logs for details."},
                     status=status.HTTP_502_BAD_GATEWAY,
                 )
+            record("sent a test follow-up email", event)
             return Response({"detail": f"Sent a test follow-up email to {test_email}."})
 
         ep_ids, error = _parse_followup_batch(request.data.get("ep_ids"))
@@ -1430,6 +1442,7 @@ class ConsoleEventGroupFollowupEmailView(APIView):
                     {"detail": "Failed to send test email. Check the server logs for details."},
                     status=status.HTTP_502_BAD_GATEWAY,
                 )
+            record("sent a test follow-up email", group)
             return Response({"detail": f"Sent a test follow-up email to {test_email}."})
 
         ep_ids, error = _parse_followup_batch(request.data.get("ep_ids"))

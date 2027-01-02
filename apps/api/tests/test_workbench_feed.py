@@ -39,14 +39,17 @@ Product = get_model("catalogue", "Product")
 # Every key the file may have. Adding one here is a decision that it says nothing
 # about a person.
 #
-# The exception is who made and last edited an event, so that the daily to-do digest
-# can go to the right person: the shop's own number for a member of staff, and in
-# "people" the Auth0 sub that singaporebirds.com knows them by. No name or email.
+# The exception is who made and last edited an event and who did what lately, so that
+# the daily to-do digest can go to the right person: the shop's own number for a
+# member of staff, and in "people" the Auth0 sub that singaporebirds.com knows them
+# by. No name or email. "activity" names the fields that changed, never what was in
+# them, and has an id and a name only for things like events and products: orders,
+# sign-ups and accounts are counted.
 # Only the shop and deploy users can read the file, and singaporebirds.com writes
 # only the fields it names to the workbench corpus, so these don't get there.
 ALLOWED_KEYS = {
     "": {"version", "exported_at", "events_page", "all_signups_closed", "people", "events", "event_groups",
-         "store", "products", "orders", "donations", "refunds"},
+         "store", "products", "orders", "donations", "refunds", "activity"},
     "events": {"id", "slug", "title", "link", "console_link", "visibility", "on_events_page",
                "has_site_card", "starts", "ends", "location", "price", "currency", "price_tiers",
                "capacity", "places_left", "signup", "counts", "attended", "fees_paid",
@@ -84,6 +87,8 @@ ALLOWED_KEYS = {
     "refunds": {"by_status", "by_month"},
     "refunds.by_status": {"status", "requests", "total"},
     "refunds.by_month": {"month", "requests", "total"},
+    "activity": {"at", "by", "person", "action", "type", "id", "name", "count", "event",
+                 "fields", "via"},
 }
 
 

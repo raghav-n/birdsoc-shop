@@ -61,6 +61,7 @@ from apps.api.views.prizes import (
     PrizeOrderCreateView,
     PrizeOrderDispatchedView,
 )
+from apps.api.views.console_activity import ConsoleActivityView
 from apps.api.views.console_users import ConsoleUsersViewSet
 from apps.api.views.console_events import (
     ConsoleEventsViewSet,
@@ -219,6 +220,8 @@ urlpatterns = [
         EventRegistrationGroupPayNowEmailCheckView.as_view(),
         name="event-registration-group-paynow-email-check",
     ),
+    # Console: who did what
+    path("console/activity", ConsoleActivityView.as_view(), name="console-activity"),
     # Console: event management
     path(
         "console/event-registrations/<int:reg_id>/verify",

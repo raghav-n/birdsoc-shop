@@ -30,6 +30,7 @@ import Dashboard from './pages/Dashboard';
 import OnsitePurchase from './pages/OnsitePurchase';
 import Console from './pages/Console';
 import UserManagement from './pages/UserManagement';
+import StaffActivity from './pages/StaffActivity';
 import OrderLookup from './pages/OrderLookup';
 import EventManagement from './pages/EventManagement';
 import EventManagementDetail from './pages/EventManagementDetail';
@@ -189,6 +190,7 @@ function App() {
                 <Route path="/donate/success" element={<DonationSuccess />} />
                 <Route path="/console" element={<StaffOnly><Console /></StaffOnly>} />
                 <Route path="/console/users" element={<SuperuserOnly><UserManagement /></SuperuserOnly>} />
+                <Route path="/console/activity" element={<SuperuserOnly><StaffActivity /></SuperuserOnly>} />
                 <Route path="/console/analytics" element={<MerchManagementOnly><Dashboard /></MerchManagementOnly>} />
                 <Route path="/console/onsite-purchase" element={<MerchSalesOnly><OnsitePurchase /></MerchSalesOnly>} />
                 <Route path="/console/order-lookup" element={<MerchSalesOnly><OrderLookup /></MerchSalesOnly>} />

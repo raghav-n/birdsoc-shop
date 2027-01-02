@@ -10,6 +10,8 @@ from django.utils.safestring import mark_safe
 from django.utils.timezone import localtime
 import logging
 
+from apps.activity.recorder import record
+
 logger = logging.getLogger(__name__)
 
 
@@ -41,11 +43,17 @@ def get_global_registration_closed() -> bool:
 
 def set_global_registration_closed(closed: bool) -> None:
     """Persist the registration closed flag to a simple text file as "0"/"1"."""
+    was = get_global_registration_closed()
     path = _get_state_file_path()
     # Ensure directory exists; PROJECT_DIR should already exist, but be safe for tests
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as f:
         f.write("1" if closed else "0")
+    if was != bool(closed):
+        record(
+            "closed sign-ups for all events" if closed else "reopened sign-ups for all events",
+            changes={"all_signups_closed": [was, bool(closed)]},
+        )
 
 
 def compute_lottery_draw(event, seed=None, reserved_member_slots=0):
